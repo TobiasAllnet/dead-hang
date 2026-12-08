@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dead Hang">
+<meta name="theme-color" content="#23262a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Dead Hang</title>
+<meta name="claude:search" content="A dead hang training timer and tracker. Enter your max hang time, get a daily target that rises by one second per day, run a get-ready countdown and a beeping hang timer, and retest with a stopwatch every two weeks. Dark phone-style app with history chart. Also called pull-up bar hang or grip endurance tracker.">
+<link rel="icon" href="icon-192.png">
+<style>
+:root {
+  --bg: #23262a; --surface: #2e3237; --surface2: #3a3f45; --line: #4a5057;
+  --fg: #f3f4f5; --muted: #a0a7af; --accent: #ff8a4c; --accent-ink: #2b1a10;
+  --teal: #2fc4b8; --bad: #e0706a;
+  --display: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { background: var(--bg); margin: 0; }
+body {
+  color: var(--fg); font: 400 16px/1.45 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: calc(18px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+.wrap { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2 { margin: 0; font-family: var(--display); font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+.label { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.num { font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.title { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.title h1 { font-size: 32px; line-height: 1; }
+.pill { text-align: right; font-size: 13px; color: var(--muted); line-height: 1.25; }
+.pill b { display: block; font-family: var(--display); font-size: 20px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); line-height: 1; }
+.bar { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.facts { display: flex; gap: 10px; }
+.fact { flex: 1; min-width: 0; background: var(--surface); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.fact .num { font-size: 34px; line-height: 1.05; }
+.fact .num small { font-size: 16px; color: var(--muted); margin-left: 4px; }
+.card { background: var(--surface); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.card h2 { font-size: 26px; line-height: 1.1; }
+.big { width: 100%; min-height: 64px; border-radius: 16px; background: var(--accent); color: var(--accent-ink); font-family: var(--display); font-weight: 800; font-size: 26px; letter-spacing: .06em; text-transform: uppercase; }
+.big.alt { background: var(--teal); color: #08302d; }
+.ghost { min-height: 48px; border-radius: 12px; background: var(--surface2); font-weight: 600; padding: 0 16px; }
+.link { color: var(--muted); text-decoration: underline; padding: 8px 0; text-align: center; }
+.strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.chip { height: 66px; border-radius: 12px; background: var(--surface); border: 1.5px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.chip .d { font-size: 11px; color: var(--muted); font-weight: 600; }
+.chip .m { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); font-size: 10px; display: grid; place-items: center; font-weight: 700; color: var(--accent-ink); }
+.chip.done .m { background: var(--accent); border-color: var(--accent); }
+.chip.part .m { border-color: var(--accent); background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
+.chip.rest .m { border-style: dashed; }
+.chip.test .m { border: 0; width: auto; color: var(--teal); letter-spacing: .06em; }
+.chip.future { opacity: .5; }
+.chip.today { border-color: var(--fg); }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: #1c1e21; border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.tabs button { flex: 1; min-height: 60px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.tabs button.on { color: var(--accent); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row input[type=number] { width: 84px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; font-size: 18px; text-align: center; }
+.row .hint { font-size: 12px; color: var(--muted); }
+textarea { width: 100%; min-height: 80px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: 13px monospace; padding: 8px; }
+/* timer */
+.full { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: env(safe-area-inset-top, 0px) 20px env(safe-area-inset-bottom, 0px); text-align: center; }
+.full.go { background: #1f3a2f; }
+.full.prep { background: #3b2a1c; }
+.full .phase { font-size: 15px; letter-spacing: .2em; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+.full .huge { font-family: var(--display); font-weight: 800; font-size: min(46vw, 220px); line-height: 1; font-variant-numeric: tabular-nums; }
+.full .sub { font-size: 18px; color: var(--muted); min-height: 27px; }
+.full .bar { width: min(80vw, 360px); height: 10px; }
+.stop { width: min(80vw, 360px); min-height: 72px; border-radius: 18px; background: var(--bad); color: #2b0d0b; font-family: var(--display); font-weight: 800; font-size: 28px; letter-spacing: .06em; text-transform: uppercase; }
+.stepper { display: flex; gap: 8px; width: 100%; max-width: 360px; }
+.stepper button { flex: 1; min-height: 52px; border-radius: 12px; background: var(--surface2); font-weight: 700; font-size: 18px; }
+.chart { width: 100%; height: auto; }
+.msg { font-size: 17px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<nav class="tabs" id="tabs"></nav>
+<script>
+(function () {
+"use strict";
+var KEY = "deadhang-v1", mem = null;
+function load() { try { var s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch (e) {} return null; }
+var ALLOW_DEMO = false, DEMO = false, realS = null, demoOff = 0;
+function persist() { if (DEMO) return; mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+var S = load();
+var eraseAsk = false, editMax = false, view = "home", T = null, R = null, wl = null;
+
+/* dates (local) */
+function p2(n) { return (n < 10 ? "0" : "") + n; }
+function ymd(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+function parse(s) { var a = s.split("-"); return new Date(+a[0], +a[1] - 1, +a[2]); }
+function today() { var d = new Date(); if (DEMO && demoOff) d.setDate(d.getDate() + demoOff); return ymd(d); }
+function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return ymd(d); }
+function diff(a, b) { return Math.round((parse(b) - parse(a)) / 864e5); }
+var DOW = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+/* model */
+function startFrom(max) { return Math.max(5, Math.round(max * S.pct / 100)); }
+function cap() { return Math.max(1, Math.floor(S.max * S.cap / 100)); }
+function isPaused() { return !!(S && S.pause && today() < S.pause.until); }
+function applyPause() {
+  if (!S || DEMO || !S.pause) return;
+  if (today() >= S.pause.until) { S.cycleStart = addDays(S.cycleStart, Math.max(0, diff(S.pause.from, S.pause.until))); S.pause = null; persist(); }
+}
+function dayNum() { return diff(S.cycleStart, today()) + 1; }
+function find(type, d) { for (var i = 0; i < S.log.length; i++) if (S.log[i].type === type && S.log[i].d === d) return i; return -1; }
+function nextAfter(a, t) { return a >= t ? Math.min(t + S.inc, Math.max(cap(), t)) : t; }
+function saveTrain(a) {
+  var td = today(), i = find("train", td);
+  if (i >= 0) { S.target = S.log[i].t; S.log.splice(i, 1); }
+  var t = S.target;
+  S.log.push({ d: td, type: "train", t: t, a: a, ts: Date.now() });
+  S.target = nextAfter(a, t); persist();
+}
+function saveTest(m) {
+  S.log.push({ d: today(), type: "test", a: m, prev: S.max, ts: Date.now() });
+  S.max = m; S.target = startFrom(m); S.cycleStart = addDays(today(), 1); persist();
+}
+function toggleRest() {
+  var td = today(), i = find("rest", td);
+  if (i >= 0) S.log.splice(i, 1); else S.log.push({ d: td, type: "rest", ts: Date.now() });
+  persist();
+}
+
+/* sound: tiny WAV beeps played through <audio> (ignores the iPhone silent switch) */
+function wav(parts) {
+  var sr = 22050, n = 0, i, o = 44;
+  parts.forEach(function (p) { n += Math.floor(sr * p[1]); });
+  var buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  function ws(off, s) { for (i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+  ws(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); ws(8, "WAVE"); ws(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  ws(36, "data"); v.setUint32(40, n * 2, true);
+  parts.forEach(function (p) {
+    var m = Math.floor(sr * p[1]);
+    for (var k = 0; k < m; k++) {
+      var env = Math.min(1, k / 200, (m - k) / 400);
+      v.setInt16(o, (p[0] ? Math.sin(2 * Math.PI * p[0] * k / sr) * env * 0.8 : 0) * 32767, true); o += 2;
+    }
+  });
+  return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+}
+var SND = null;
+function initSound() {
+  if (SND) return;
+  SND = {};
+  var defs = { tick: [[660, .08]], beep: [[880, .15]], go: [[1320, .5]], end: [[1000, .22], [0, .08], [1000, .22], [0, .08], [1400, .55]] };
+  Object.keys(defs).forEach(function (k) { try { SND[k] = new Audio(wav(defs[k])); SND[k].preload = "auto"; } catch (e) {} });
+}
+function unlockSound() {
+  initSound();
+  Object.keys(SND).forEach(function (k) {
+    var el = SND[k]; try { var pr = el.play(); if (pr && pr.then) pr.then(function () { el.pause(); el.currentTime = 0; }).catch(function () {}); } catch (e) {}
+  });
+}
+function play(k) {
+  if (!S.sound || !SND || !SND[k]) return;
+  try { SND[k].currentTime = 0; var pr = SND[k].play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+}
+function getWake() { try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { wl = l; }).catch(function () {}); } catch (e) {} }
+function dropWake() { try { if (wl) wl.release(); } catch (e) {} wl = null; }
+
+/* timer: always measured against the real clock, never counted */
+function startDemo() {
+  var td = today();
+  realS = S; DEMO = true; demoOff = 0;
+  S = { v: 1, max: 60, pct: 70, inc: 1, cap: 95, cycleDays: 14, cd: 10, sound: true, cycleStart: td, target: 42,
+        log: [{ d: addDays(td, -1), type: "test", a: 60, setup: true, ts: 0 }] };
+  view = "home"; render();
+}
+function demoAdvance(short, days) {
+  for (var k = 0; k < days; k++) {
+    var td = today(), dn = dayNum();
+    if (dn >= S.cycleDays) { if (!S.log.some(function (x) { return x.type === "test" && !x.setup && x.d === td; })) saveTest(S.max + 8); }
+    else if (dn >= 1 && find("train", td) < 0 && find("rest", td) < 0) saveTrain(short ? Math.max(1, S.target - 3) : S.target);
+    demoOff++;
+  }
+}
+function startRun(mode) {
+  unlockSound(); getWake();
+  T = { mode: mode, t0: Date.now(), start: Date.now() + S.cd * 1000, dur: mode === "train" ? S.target : 0, phase: "cd", last: -99 };
+  view = "run"; render();
+  T.iv = setInterval(tick, 50); tick();
+}
+function setT(big, phase, sub, pct, cls) {
+  var e = document.getElementById("big"); if (!e) return;
+  e.textContent = big; document.getElementById("ph").textContent = phase; document.getElementById("sub").textContent = sub;
+  var b = document.getElementById("fill"); if (b) b.style.width = pct + "%";
+  document.getElementById("scr").className = "full " + cls;
+}
+function tick() {
+  if (!T) return;
+  var now = Date.now();
+  if (now < T.start) {
+    var rem = Math.ceil((T.start - now) / 1000);
+    setT(rem, "Get ready", T.mode === "train" ? "Hang for " + T.dur + " s" : "Max test: hang as long as you can", 0, "prep");
+    if (rem !== T.last) { T.last = rem; if (rem <= 3) play("beep"); }
+    return;
+  }
+  if (T.phase === "cd") { T.phase = "hang"; T.last = -99; play("go"); }
+  var h = (now - T.start) / 1000;
+  if (T.mode === "train") {
+    var left = T.dur - h;
+    if (left <= 0) { finishRun(T.dur, true); return; }
+    var sec = Math.ceil(left);
+    setT(sec, "Hang", "of " + T.dur + " s", Math.min(100, h / T.dur * 100), "go");
+    if (sec !== T.last) { T.last = sec; if (sec <= 3 || sec === 10) play("beep"); }
+  } else {
+    var f = Math.floor(h);
+    setT(f, "Hang", "A quiet tick every 10 s", 0, "go");
+    if (f !== T.last) { T.last = f; if (f > 0 && f % 10 === 0) play("tick"); }
+  }
+}
+function finishRun(actual, completed) {
+  var mode = T.mode; clearInterval(T.iv); T = null; dropWake();
+  if (completed) play("end");
+  R = { mode: mode, actual: Math.max(0, actual), orig: Math.max(0, actual), completed: completed };
+  view = "result"; render();
+}
+function stopRun() {
+  if (!T) return;
+  if (Date.now() < T.start) { clearInterval(T.iv); T = null; dropWake(); view = "home"; render(); return; }
+  finishRun(Math.floor((Date.now() - T.start) / 1000), false);
+}
+document.addEventListener("visibilitychange", function () { if (!document.hidden && T) { getWake(); tick(); } });
+
+/* views */
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+function setupHTML() {
+  return '<div class="title"><h1>Dead Hang</h1></div>' +
+    '<div class="card"><h2>Set up</h2><div class="msg">What was your max dead hang, in seconds?</div>' +
+    '<div class="row"><span>Max hang</span><input id="s-max" type="number" inputmode="numeric" min="5" max="600" value="60"></div>' +
+    '<div class="row"><span>I just tested today<br><span class="hint">Then day 1 starts tomorrow</span></span><input id="s-t" type="checkbox" style="width:28px;height:28px"></div>' +
+    '<div class="muted">Start at 70% of your max, add 1 s per day, retest every 14 days. You can change all of this in Settings.</div>' +
+    '<button class="big" data-act="setup">Start</button></div>';
+}
+
+function strip() {
+  var out = "", td = today();
+  for (var i = 1; i <= S.cycleDays; i++) {
+    var d = addDays(S.cycleStart, i - 1), cls = "chip", mark = "", e = null;
+    for (var k = 0; k < S.log.length; k++) if (S.log[k].d === d && S.log[k].type !== "test") e = S.log[k];
+    var te = S.log.filter(function (x) { return x.d === d && x.type === "test" && !x.setup; })[0];
+    if (te) { cls += " test"; mark = "TEST"; }
+    else if (e && e.type === "train") { cls += e.a >= e.t ? " done" : " part"; }
+    else if (e && e.type === "rest") { cls += " rest"; }
+    else if (i === S.cycleDays) { cls += " test"; mark = "TEST"; }
+    if (d > td) cls += " future";
+    if (d === td) cls += " today";
+    out += '<div class="' + cls + '"><span class="d">' + DOW[parse(d).getDay()] + '</span><span class="m">' + mark + '</span><span class="d">' + i + '</span></div>';
+  }
+  return '<div class="strip">' + out + '</div>';
+}
+
+function homeHTML() {
+  var td = today(), dn = dayNum(), due = dn >= S.cycleDays, pz = isPaused();
+  var testToday = S.log.some(function (x) { return x.type === "test" && !x.setup && x.d === td; }), ti = find("train", td), restToday = find("rest", td) >= 0;
+  var h = '<div class="title"><h1>Dead Hang</h1><div class="pill"><b>' +
+    (pz ? "Paused" : dn < 1 ? "Starts tomorrow" : DOW[parse(td).getDay()] + " \u00b7 " + (due ? "Test day" : "Day " + dn + " of " + S.cycleDays)) + '</b>' +
+    (pz || due || dn < 1 ? "" : (S.cycleDays - dn) + " days to retest") + '</div></div>';
+  h += '<div class="facts"><div class="fact"><span class="label">Max</span><span class="num">' + S.max + '<small>s</small></span></div>' +
+       '<div class="fact"><span class="label">' + (due ? "Next start" : pz ? "Your target" : (dn < 1 || ti >= 0 || testToday) ? "Tomorrow's target" : "Today's target") + '</span><span class="num">' + (due ? startFrom(S.max) : S.target) + '<small>s</small></span></div></div>';
+  var c;
+  if (pz) {
+    c = '<h2>Paused</h2><div class="msg">Back on ' + esc(S.pause.until) + '. Your target stays ' + S.target + ' s and the days do not count while you are away.</div><button class="ghost" data-act="resume">Resume now</button>';
+  } else if (testToday) {
+    c = '<h2>Test done</h2><div class="msg">New max saved. Rest now. Day 1 is tomorrow at ' + S.target + ' s.</div>';
+  } else if (dn < 1) {
+    c = '<h2>Day 1 is tomorrow</h2><div class="msg">Target ' + S.target + ' s.</div><button class="link" data-act="test">Run a test now anyway</button>';
+  } else if (due) {
+    c = '<h2>Test day</h2><div class="msg">Hang as long as you can. The stopwatch keeps running after you drop, so you correct the time afterwards.</div>' +
+        '<button class="big alt" data-act="test">Start test</button>';
+  } else if (ti >= 0) {
+    var e = S.log[ti];
+    c = '<h2>Done today</h2><div class="msg">' + e.a + ' s of ' + e.t + ' s. Tomorrow: ' + S.target + ' s.</div>' +
+        '<button class="link" data-act="train">Do it again</button>';
+  } else if (restToday) {
+    c = '<h2>Rest day</h2><div class="msg">Target stays ' + S.target + ' s.</div><button class="link" data-act="rest">Undo rest day</button>';
+  } else {
+    c = '<h2>Today: ' + S.target + ' s</h2><div class="msg">One hang. ' + S.cd + ' s to get ready, then the timer runs.</div>' +
+        '<button class="big" data-act="train">Go</button><button class="link" data-act="rest">Rest day (target stays)</button>';
+  }
+  h += '<div class="card">' + c + '</div>';
+  if (!pz) h += '<div class="label">Your ' + S.cycleDays + ' days</div>' + strip();
+  if (!pz) h += '<div class="muted" style="font-size:13px">Full circle = hit the target, half = fell short, dashed = rest. Hit the target: +' + S.inc + ' s tomorrow. Fell short: the same target again.</div>';
+  return h;
+}
+
+function maxChart() {
+  var tests = S.log.filter(function (x) { return x.type === "test"; });
+  var pts = tests.map(function (x) { return { d: x.d, a: x.a }; });
+  if (tests[0] && !tests[0].setup && tests[0].prev != null) pts.unshift({ d: tests[0].d, a: tests[0].prev });
+  if (!pts.length) pts = [{ d: today(), a: S.max }];
+  var W = 320, H = 140, L = 20, Rr = 20, Tp = 24, Bt = 26, n = pts.length;
+  var lo = Math.min.apply(null, pts.map(function (q) { return q.a; })), hi = Math.max.apply(null, pts.map(function (q) { return q.a; }));
+  var pad = Math.max(4, (hi - lo) * .25); lo -= pad; hi += pad;
+  var t0 = parse(pts[0].d).getTime(), t1 = parse(pts[n - 1].d).getTime();
+  function X(q, i) { return n === 1 ? W / 2 : t1 === t0 ? L + (W - L - Rr) * i / (n - 1) : L + (W - L - Rr) * (parse(q.d).getTime() - t0) / (t1 - t0); }
+  function Y(q) { return Tp + (H - Tp - Bt) * (1 - (q.a - lo) / (hi - lo)); }
+  var line = pts.map(function (q, i) { return X(q, i) + "," + Y(q); }).join(" ");
+  var svg = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Max hang over time"><polyline points="' + line + '" fill="none" stroke="#2fc4b8" stroke-width="2.5" stroke-linejoin="round"/>';
+  pts.forEach(function (q, i) {
+    svg += '<circle cx="' + X(q, i) + '" cy="' + Y(q) + '" r="4.5" fill="#2fc4b8"/><text x="' + X(q, i) + '" y="' + (Y(q) - 10) + '" fill="#f3f4f5" font-size="13" font-weight="700" text-anchor="middle">' + q.a + '</text>';
+  });
+  svg += '<text x="' + L + '" y="' + (H - 6) + '" fill="#a0a7af" font-size="11">' + pts[0].d + '</text>';
+  if (n > 1) svg += '<text x="' + (W - Rr) + '" y="' + (H - 6) + '" fill="#a0a7af" font-size="11" text-anchor="end">' + pts[n - 1].d + '</text>';
+  return svg + '</svg>';
+}
+
+function histHTML() {
+  var rows = S.log.filter(function (x) { return x.type !== "rest"; }).slice(-60);
+  var h = '<div class="title"><h1>History</h1></div>';
+  h += '<div class="card"><div class="label">Max hang</div>' + (editMax
+    ? '<div class="row"><input id="mx" type="number" inputmode="numeric" min="5" max="900" value="' + S.max + '"><span><button class="ghost" data-act="savemax">Save</button> <button class="link" data-act="cancelmax">Cancel</button></span></div><div class="hint muted">Only to fix a wrong number. A real test updates it by itself.</div>'
+    : '<div class="row"><span class="num" style="font-size:34px">' + S.max + '<small class="muted" style="font-size:16px"> s</small></span><button class="link" data-act="editmax">Correct</button></div>') +
+    maxChart() + '<div class="muted" style="font-size:13px">One point per max test.</div></div>';
+  h += '<div class="card"><div class="label">Every session</div>';
+  rows.slice().reverse().forEach(function (r) {
+    h += '<div class="row"><span>' + esc(r.d) + '</span><span>' + (r.type === "test" ? '<b style="color:var(--teal)">' + (r.setup ? "Start max " : "Max test ") + r.a + ' s</b>' : r.a + ' s <span class="muted">of ' + r.t + '</span>') + '</span></div>';
+  });
+  return h + '</div>';
+}
+
+function setRow(label, key, hint, min, max) {
+  return '<div class="row"><span>' + label + (hint ? '<br><span class="hint">' + hint + '</span>' : '') + '</span><input type="number" inputmode="numeric" data-k="' + key + '" data-min="' + min + '" data-max="' + max + '" value="' + S[key] + '"></div>';
+}
+function setHTML() {
+  return '<div class="title"><h1>Settings</h1></div><div class="card">' +
+
+    setRow("Start at (% of max)", "pct", "Used after each test", 30, 95) +
+    setRow("Add per day (s)", "inc", "", 0, 10) +
+
+    setRow("Days per cycle", "cycleDays", "Last day is the test", 3, 28) +
+    setRow("Get-ready countdown (s)", "cd", "", 3, 30) +
+    '<div class="row"><span>Sound</span><input type="checkbox" id="snd" style="width:28px;height:28px"' + (S.sound ? " checked" : "") + '></div>' +
+    '<button class="ghost" data-act="test">Run a max test now</button>' +
+    (ALLOW_DEMO ? '<button class="ghost" data-act="demo">Try a demo (nothing is saved)</button>' : '') + '</div>' +
+    '<div class="card"><div class="label">Pause</div>' + (isPaused()
+      ? '<div class="msg">Paused until ' + esc(S.pause.until) + '.</div><button class="ghost" data-act="resume">Resume now</button>'
+      : '<div class="muted" style="font-size:14px">Holiday or ill? Pick the day you are back. Your target stays and the days do not count.</div><div class="row"><span>Back on</span><input id="pu" type="date" style="width:auto;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;padding:0 8px"></div><button class="ghost" data-act="pause">Pause until then</button><div class="muted" id="pzmsg"></div>') + '</div>' +
+    '<div class="card"><div class="label">Backup</div><div class="muted" style="font-size:14px">Progress lives only on this phone. Copy a backup before you remove the icon or change phone.</div>' +
+    '<button class="ghost" data-act="copy">Copy backup</button><textarea id="bk" placeholder="Paste a backup here to restore"></textarea>' +
+    '<button class="ghost" data-act="restore">Restore from pasted backup</button><div class="muted" id="bkmsg"></div></div>' +
+    (eraseAsk
+      ? '<div class="card" style="border:1px solid var(--bad)"><div class="msg">This deletes every hang, your max and your settings from this phone. It cannot be undone. Copy a backup first if you are unsure.</div><div class="muted">Type ERASE to confirm:</div><input id="er" type="text" autocapitalize="characters" autocomplete="off" style="min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:18px;padding:0 12px"><button class="ghost" data-act="reset2" style="background:var(--bad);color:#2b0d0b">Erase everything</button><button class="link" data-act="cancelreset">Cancel</button><div class="muted" id="ermsg"></div></div>'
+      : '<button class="link" data-act="reset">Erase everything...</button>');
+}
+
+function runHTML() {
+  return '<div class="full prep" id="scr"><div class="phase" id="ph"></div><div class="huge" id="big"></div><div class="sub" id="sub"></div>' +
+    (T.mode === "train" ? '<div class="bar"><i id="fill" style="width:0"></i></div>' : "") +
+    '<button class="stop" data-act="stop">' + (T.mode === "train" ? "I dropped" : "Stop") + '</button></div>';
+}
+
+function resultHTML() {
+  var ok = R.mode === "train" && R.completed, h = '<div class="full"><div class="phase">' + (R.mode === "test" ? "Max test" : ok ? "Done" : "Dropped early") + '</div>';
+  if (R.mode === "test") h += '<div class="msg" style="max-width:340px">The stopwatch kept running while you reached the phone. Correct it to the second your hands let go.</div>';
+  else if (!ok) h += '<div class="msg" style="max-width:340px">Take off seconds if the timer ran after you dropped.</div>';
+  h += '<div class="huge" id="ra">' + R.actual + '</div><div class="sub">seconds</div>';
+  h += '<div class="stepper"><button data-act="adj" data-n="-5">-5</button><button data-act="adj" data-n="-1">-1</button></div><button class="link" data-act="adjreset">Reset to ' + R.orig + ' s</button>';
+  h += '<div class="msg muted" id="nx" style="max-width:340px">' + nextText() + '</div>';
+  h += '<button class="big' + (R.mode === "test" ? " alt" : "") + '" style="max-width:360px" data-act="save">Save</button>';
+  h += '<button class="link" data-act="discard">Discard</button></div>';
+  return h;
+}
+function nextText() {
+  if (R.mode === "test") return "New max " + R.actual + " s. Next cycle starts at " + startFrom(R.actual) + " s (" + S.pct + "%).";
+  var t = S.target, i = find("train", today()); if (i >= 0) t = S.log[i].t;
+  var n = nextAfter(R.actual, t);
+  return R.actual >= t ? "Next target: " + n + " s." : "A bit short is fine. Tomorrow stays " + n + " s.";
+}
+
+function render() {
+  applyPause();
+  var a = document.getElementById("app"), tb = document.getElementById("tabs");
+  if (!S) { a.innerHTML = setupHTML(); tb.style.display = "none"; return; }
+  var full = view === "run" || view === "result";
+  tb.style.display = full ? "none" : "flex";
+  var banner = DEMO && !full ? '<div class="card" style="background:#3b2a1c"><span>Demo, ' + today() + '. Nothing is saved.</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" data-act="dnext" data-m="ok">Next day (hit it)</button><button class="ghost" data-act="dnext" data-m="short">Next day (short)</button><button class="ghost" data-act="dweek">+7 days</button><button class="ghost" data-act="exitdemo">Exit demo</button></div></div>' : "";
+  a.innerHTML = banner + (view === "run" ? runHTML() : view === "result" ? resultHTML() : view === "hist" ? histHTML() : view === "set" ? setHTML() : homeHTML());
+  tb.innerHTML = [["home", "Today"], ["hist", "History"], ["set", "Settings"]].map(function (t) { return '<button data-act="tab" data-v="' + t[0] + '" class="' + (view === t[0] ? "on" : "") + '">' + t[1] + '</button>'; }).join("");
+  if (view === "run") tick();
+}
+
+/* events */
+function backupText() { return "DEADHANGBACKUP1:" + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
+document.addEventListener("click", function (ev) {
+  var b = ev.target.closest("[data-act]"); if (!b) return;
+  var act = b.getAttribute("data-act");
+  if (act === "tab") { view = b.getAttribute("data-v"); render(); }
+  else if (act === "setup") {
+    var m = Math.max(5, Math.min(900, parseInt(document.getElementById("s-max").value, 10) || 60)), tomorrow = document.getElementById("s-t").checked;
+    S = { v: 1, max: m, pct: 70, inc: 1, cap: 95, cycleDays: 14, cd: 10, sound: true, cycleStart: tomorrow ? addDays(today(), 1) : today(), target: 0, log: [] };
+    S.target = startFrom(m); S.log.push({ d: today(), type: "test", a: m, setup: true, ts: Date.now() }); persist(); view = "home"; render();
+  }
+  else if (act === "train") startRun("train");
+  else if (act === "test") startRun("test");
+  else if (act === "stop") stopRun();
+  else if (act === "rest") { toggleRest(); render(); }
+  else if (act === "adjreset") { R.actual = R.orig; document.getElementById("ra").textContent = R.actual; document.getElementById("nx").textContent = nextText(); }
+  else if (act === "adj") { R.actual = Math.max(0, R.actual + parseInt(b.getAttribute("data-n"), 10)); document.getElementById("ra").textContent = R.actual; document.getElementById("nx").textContent = nextText(); }
+  else if (act === "save") { if (R.mode === "test") saveTest(R.actual); else saveTrain(R.actual); R = null; view = "home"; render(); }
+  else if (act === "discard") { R = null; view = "home"; render(); }
+  else if (act === "demo") startDemo();
+  else if (act === "dnext") { demoAdvance(b.getAttribute("data-m") === "short" ? 1 : 0, 1); render(); }
+  else if (act === "dweek") { demoAdvance(0, 7); render(); }
+  else if (act === "pause") {
+    var u = document.getElementById("pu").value;
+    if (!u || u <= today()) { document.getElementById("pzmsg").textContent = "Pick a day after today."; return; }
+    S.pause = { from: today(), until: u }; persist(); view = "home"; render();
+  }
+  else if (act === "resume") { S.cycleStart = addDays(S.cycleStart, Math.max(0, diff(S.pause.from, today()))); S.pause = null; persist(); view = "home"; render(); }
+  else if (act === "exitdemo") { DEMO = false; demoOff = 0; S = realS; realS = null; view = "home"; render(); }
+  else if (act === "editmax") { editMax = true; render(); }
+  else if (act === "savemax") {
+    var nv = Math.max(5, Math.min(900, parseInt(document.getElementById("mx").value, 10) || S.max)); S.max = nv;
+    var trained = S.log.some(function (x) { return x.type === "train" && x.d >= S.cycleStart; });
+    if (!trained) S.target = startFrom(nv);
+    editMax = false; persist(); render();
+  }
+  else if (act === "cancelmax") { editMax = false; render(); }
+  else if (act === "copy") {
+    var t = backupText(), msg = document.getElementById("bkmsg");
+    function fb() { var ta = document.getElementById("bk"); ta.value = t; ta.select(); try { document.execCommand("copy"); msg.textContent = "Copied. Paste it into Notes."; } catch (e) { msg.textContent = "Select the text above and copy it."; } }
+    try { navigator.clipboard.writeText(t).then(function () { msg.textContent = "Copied. Paste it into Notes."; }, fb); } catch (e) { fb(); }
+  }
+  else if (act === "restore") {
+    var raw = document.getElementById("bk").value, msg2 = document.getElementById("bkmsg"), i = raw.toUpperCase().indexOf("DEADHANGBACKUP1:");
+    if (i < 0) { msg2.textContent = "No backup found in that text."; return; }
+    var body = raw.slice(i + 16).replace(/[^A-Za-z0-9+\/=]/g, "");
+    try { var o = JSON.parse(decodeURIComponent(escape(atob(body)))); if (!o || !o.log) throw 0; S = o; persist(); view = "home"; render(); }
+    catch (e) { msg2.textContent = "That backup text is damaged. Paste it exactly as copied."; }
+  }
+  else if (act === "reset") { eraseAsk = true; render(); }
+  else if (act === "cancelreset") { eraseAsk = false; render(); }
+  else if (act === "reset2") {
+    if (document.getElementById("er").value.trim().toUpperCase() !== "ERASE") { document.getElementById("ermsg").textContent = "Type the word ERASE first."; return; }
+    try { localStorage.removeItem(KEY); } catch (e) {} S = null; eraseAsk = false; view = "home"; render();
+  }
+});
+document.addEventListener("change", function (ev) {
+  var el = ev.target;
+  if (el.id === "snd") { S.sound = el.checked; persist(); return; }
+  var k = el.getAttribute && el.getAttribute("data-k"); if (!k || !S) return;
+  var v = parseInt(el.value, 10), lo = +el.getAttribute("data-min"), hi = +el.getAttribute("data-max");
+  if (isNaN(v)) v = S[k]; v = Math.max(lo, Math.min(hi, v)); S[k] = v; el.value = v; persist();
+});
+render();
+if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {} }
+})();
+</script>
+</body>
+</html>
